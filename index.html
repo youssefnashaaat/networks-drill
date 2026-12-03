@@ -82,6 +82,10 @@ img.fig{display:block;max-width:240px;background:#fff;border-radius:12px;padding
 .list .it .a{color:var(--okd);font-weight:800;margin-top:4px}
 .list .it .s{color:var(--mute);font-size:13px;margin-top:4px}
 .list .it .yw{color:var(--badd);font-size:14px}
+.toast{position:fixed;left:50%;top:72px;z-index:60;transform:translate(-50%,-20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:16px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .25s,transform .25s;max-width:min(92vw,460px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}.toast.up{background:var(--ok);color:#fff}.toast.down{background:var(--bad);color:#fff}
+.mv{font-size:12px;font-weight:900;margin-left:4px}.mv.u{color:var(--okd)}.mv.d{color:var(--badd)}
+.combo{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:#ff8a00;color:#fff;font-size:14px;vertical-align:middle}
 .pop{animation:pop .35s}@keyframes pop{50%{transform:scale(1.04)}}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(6,20,26,.55);display:none;align-items:center;justify-content:center;padding:16px}
 .modal.on{display:flex}
@@ -94,7 +98,7 @@ img.fig{display:block;max-width:240px;background:#fff;border-radius:12px;padding
 .lb th,.lb td{padding:12px 10px;text-align:left;border-bottom:2px solid var(--line)}
 .lb th{font-size:13px;color:var(--mute)}.lb td.n,.lb th.n{text-align:right;white-space:nowrap}
 .lb tr.me td{background:light-dark(#fff0f6,#3a1828)}
-.lb .rk{width:44px;font-weight:900}
+.lb .rk{width:64px;font-weight:900;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.pop{animation:none}.meter i{transition:none}}
 </style>
 </head>
@@ -110,7 +114,7 @@ img.fig{display:block;max-width:240px;background:#fff;border-radius:12px;padding
 <section class="view on" id="home"><div class="col">
   <div class="hero">
     <h1 id="hello">Ready to drill?</h1>
-    <p id="countdown"></p>
+    <p><span id="countdown"></span> <button class="link" id="chDate" style="padding:0 4px">Change date</button></p>
     <div class="kpis">
       <div class="kpi"><b id="kMast">0</b><span>mastered of 164</span></div>
       <div class="kpi"><b id="kMis">0</b><span>still weak / ever missed</span></div>
@@ -143,13 +147,14 @@ img.fig{display:block;max-width:240px;background:#fff;border-radius:12px;padding
   <p style="color:var(--mute);margin:0 0 14px">Ranked by total XP. Updates live as people practise.</p>
   <div id="lbBox"><p>Loading…</p></div>
 </div></section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal" id="setup" role="dialog" aria-modal="true" aria-labelledby="setupT"><form class="sheet" id="setupF">
   <h2 id="setupT">Welcome to Networks Drill</h2>
-  <p>Tell us who you are and when your exam is. You can change this later with the settings button.</p>
-  <label for="sName">Your name</label><input id="sName" maxlength="24" autocomplete="nickname" placeholder="e.g. Youssef">
+  <p>Tell us who you are and when your exam is. You can change both any time.</p>
+  <label for="sName">Your name</label><input id="sName" maxlength="24" autocomplete="nickname" placeholder="Your name or a nickname">
   <label for="sDate">Exam date</label><input id="sDate" type="date">
   <div class="err" id="sErr"></div>
-  <button class="btn" style="width:100%;margin-top:10px" type="submit">Let's go</button>
+  <button class="btn" style="width:100%;margin-top:10px" type="submit" id="sGo">Let's go</button><button class="link" type="button" id="sCancel" style="display:block;margin:10px auto 0">Cancel</button>
   <p id="lbNote" style="font-size:13px;margin:12px 0 0;display:none">Your name and XP will appear on the public leaderboard.</p>
 </form></div>
 
@@ -214,17 +219,26 @@ const wsample=(arr,wf,n)=>{const a=arr.slice(),out=[];while(out.length<n&&a.leng
 const streak=()=>{let n=0;const d=new Date();if(!S.days[today()])d.setDate(d.getDate()-1);
   for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(S.days[k]){n++;d.setDate(d.getDate()-1)}else break}return n};
 const record=(q,ok,given)=>{const s=Object.assign({r:0,w:0,c:0},S.q[q.k]);if(ok){s.r++;s.c++}else{s.w++;s.c=0;s.lw=String(given).slice(0,120);s.lt=Date.now()}s.t=Date.now();S.q[q.k]=s;save()};
-const addXp=n=>{S.xp+=n;if(L)L.xp+=n;setTimeout(()=>{$('streak').textContent=streak()},0);S.days[today()]=(S.days[today()]||0)+n;save();$('xp').textContent=S.xp;$('xp').parentNode.classList.remove('pop');void $('xp').offsetWidth;$('xp').parentNode.classList.add('pop')};
+const addXp=n=>{const firstToday=!S.days[today()];S.xp+=n;if(firstToday)setTimeout(()=>{const s=streak();toast(s>1?`${s}-day streak! Keep it going`:'Streak started! Come back tomorrow','up');play('streak')},700);if(L)L.xp+=n;setTimeout(()=>{$('streak').textContent=streak()},0);S.days[today()]=(S.days[today()]||0)+n;save();$('xp').textContent=S.xp;$('xp').parentNode.classList.remove('pop');void $('xp').offsetWidth;$('xp').parentNode.classList.add('pop')};
 
 /* ---------- sound ---------- */
 let AC=null;
 const tone=(f,t0,d,type='sine',g=.18,f2)=>{const o=AC.createOscillator(),v=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,AC.currentTime+t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,AC.currentTime+t0+d);
   v.gain.setValueAtTime(0,AC.currentTime+t0);v.gain.linearRampToValueAtTime(g,AC.currentTime+t0+.015);v.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t0+d);o.connect(v).connect(AC.destination);o.start(AC.currentTime+t0);o.stop(AC.currentTime+t0+d+.05)};
-const play=k=>{if(!S.snd)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();
-  if(k==='ok'){tone(784,0,.14,'triangle');tone(1175,.1,.28,'triangle')}
+const play=function(k){if(!S.snd)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();
+  const sh=Math.pow(2,Math.min(arguments[1]||0,8)/12);
+  if(k==='ok'){tone(784*sh,0,.14,'triangle');tone(1175*sh,.1,.28,'triangle')}
+  else if(k==='click'){tone(1800,0,.025,'square',.035);tone(900,.012,.03,'sine',.05)}
+  else if(k==='combo'){[659,784,988,1319].forEach((f,i)=>tone(f*sh,i*.07,.18,'square',.06))}
+  else if(k==='up'){[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.08,.25,'triangle',.15))}
+  else if(k==='down'){tone(392,0,.2,'triangle',.14);tone(311,.18,.35,'triangle',.14)}
+  else if(k==='fanfare'){[[523,0],[523,.12],[523,.24],[659,.36],[784,.6],[1047,.75]].forEach(([f,s])=>tone(f,s,.3,'square',.07));tone(1047,.75,.6,'triangle',.15)}
+  else if(k==='sad'){[[392,0],[370,.35],[349,.7]].forEach(([f,s])=>tone(f,s,.32,'sawtooth',.06));tone(330,1.05,.8,'sawtooth',.06,300)}
+  else if(k==='streak'){[784,988,1175,1568].forEach((f,i)=>tone(f,i*.06,.2,'sine',.14))}
   else if(k==='bad'){tone(220,0,.22,'square',.08,150);tone(165,.16,.3,'square',.08,110)}
   else if(k==='done'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.3,'triangle',.16))}
   else if(k==='tap'){tone(600,0,.05,'sine',.05)}}catch(e){}};
+let tT;const toast=(msg,cls)=>{const e=$('toast');e.textContent=msg;e.className='toast on '+(cls||'');clearTimeout(tT);tT=setTimeout(()=>e.className='toast',3200)};
 const sndIcon=()=>{$('wave').style.display=S.snd?'':'none';$('snd').setAttribute('aria-label',S.snd?'Sound on':'Sound off')};
 $('snd').onclick=()=>{S.snd=!S.snd;sndIcon();save();if(S.snd)play('ok')};
 
@@ -305,6 +319,7 @@ const textOk=(q,v)=>q.acc.some(a=>{if(a.startsWith('D:')){return !/-/.test(v)&&v
 $('check').onclick=()=>{
   const q=cur.q,chk=$('check');
   if(answered){L.i++;nextQ();return}
+  play('click');
   if(q.t==='self'&&!chk.dataset.rev){chk.dataset.rev=1;$('fb').className='fb show';$('fb').innerHTML=`<h3 style="color:var(--ink)">Answer</h3><p>${esc(q.a)}</p>${NOTES[q.k]?`<em>${esc(NOTES[q.k])}</em>`:''}<div class="row" style="margin-top:10px"><button class="btn ok" id="sg">I got it</button><button class="btn bad" id="sm">I missed it</button></div>`;chk.style.display='none';
     $('sg').onclick=()=>{delete chk.dataset.rev;chk.style.display='';grade(true,'(self-graded)')};$('sm').onclick=()=>{delete chk.dataset.rev;chk.style.display='';grade(false,'(self-graded)')};return}
   let ok,given;
@@ -319,14 +334,14 @@ function grade(ok,given,override){
   if(!override){record(q,ok,given)}
   const first=!cur.retry;
   if(L.kind==='mock'&&first){L.max+=q.p;if(ok)L.pts+=q.p}
-  if(ok){addXp(first?10:5);if(first)L.okFirst++;L.done++;play('ok')}
-  else{play('bad');if(first)L.missed.push(q.k);
+  if(ok){L.combo=(L.combo||0)+1;addXp(first?10:5);if(first)L.okFirst++;L.done++;play('ok',L.combo-1);if([3,5,10,15,20].includes(L.combo))setTimeout(()=>play('combo',L.combo),220)}
+  else{L.combo=0;play('bad');if(first)L.missed.push(q.k);
     if(L.kind!=='mock'&&first){L.queue.push({q,retry:true})}else L.done++}
   const foot=$('foot');foot.className='foot '+(ok?'good':'badf');
   const ansTxt=q.t==='order'?q.r.map(i=>q.o[i]).join(' → '):q.a;
   const praise=['Nice!','Correct!','Great job!','You got it!','Excellent!'][Math.floor(Math.random()*5)];
   $('fb').className='fb show';
-  $('fb').innerHTML=ok?`<h3>${praise}</h3>${q.t==='text'?`<p>Key: ${esc(ansTxt)}</p>`:''}${NOTES[q.k]?`<em>${esc(NOTES[q.k])}</em>`:''}`
+  $('fb').innerHTML=ok?`<h3>${praise}${L.combo>=3?`<span class="combo">${L.combo} in a row</span>`:''}</h3>${q.t==='text'?`<p>Key: ${esc(ansTxt)}</p>`:''}${NOTES[q.k]?`<em>${esc(NOTES[q.k])}</em>`:''}`
     :`<h3>Correct answer:</h3><p>${esc(ansTxt)}</p>${NOTES[q.k]?`<em>${esc(NOTES[q.k])}</em>`:''}${q.t==='text'?`<button class="link" id="ovr">I was right, count it</button>`:''}${L.kind!=='mock'&&first?'<em>It will come back at the end of this lesson.</em>':''}`;
   const chk=$('check');chk.disabled=false;chk.className='btn '+(ok?'ok':'bad');chk.textContent='Continue';chk.focus();
   const ov=$('ovr');if(ov)ov.onclick=()=>{const s=S.q[q.k];s.w=Math.max(0,s.w-1);s.r++;s.c++;delete s.lw;save();
@@ -336,7 +351,7 @@ function grade(ok,given,override){
 }
 $('quit').onclick=()=>{L=null;renderHome();show('home')};
 function finish(){
-  play('done');$('lprog').style.width='100%';pushScore();
+  if(L.kind==='mock'){const pc0=L.max?L.pts/L.max*100:0;play(pc0>50?'fanfare':'sad')}else play('done');$('lprog').style.width='100%';pushScore();
   const acc=Math.round(L.okFirst/L.total*100);let extra='';
   if(L.kind==='mock'){const pc=L.max?L.pts/L.max*100:0;const g=pc>90?'Excellent (5)':pc>80?'Good (4)':pc>65?'Satisfactory (3)':pc>50?'Pass (2)':'Fail (1)';
     S.mocks.push({t:Date.now(),pts:L.pts,max:L.max});S.mocks=S.mocks.slice(-30);save();
@@ -354,23 +369,35 @@ function browse(gid){const g=gid==='mistakes'?['mistakes','My mistakes',{}]:GROU
     return `<div class="it"><div>${esc(q.q.replace(/\[\[IMG:[^\]]*\]\]/,'(see figure: flowchart that loops while the channel is busy)'))}</div>${q.o.length&&q.t!=='order'?`<div class="s">Options: ${q.o.map(esc).join(' · ')}</div>`:''}<div class="a">${esc(q.t==='order'?q.r.map(i=>q.o[i]).join(' → '):q.a)}</div>${NOTES[q.k]?`<div class="s">${esc(NOTES[q.k])}</div>`:''}<div class="s">${s.r||s.w?`Right ${s.r} · Wrong ${s.w}${s.w?(isMistake(q.k)?' · still weak':' · fixed (still reviewed now and then)'):''}`:'Not practised yet'}</div>${s.lw?`<div class="yw">Last wrong answer: ${esc(s.lw)}</div>`:''}</div>`}).join('')}</div><div class="row" style="margin:16px 0 40px"><button class="btn" id="bPr">Practice this topic</button></div>`;
   $('bBack').onclick=()=>{renderHome();show('home')};$('bPr').onclick=()=>gid==='mistakes'?startLesson('mis'):startLesson('topic',gid);if(gid==='mistakes')$('bPr').textContent='Review mistakes';show('browse')}
 /* ---------- first-run setup ---------- */
-const openSetup=()=>{$('sName').value=S.name||'';$('sDate').value=S.exam||'2026-12-15';$('sErr').textContent='';$('lbNote').style.display=LB_ON?'':'none';$('setup').classList.add('on');setTimeout(()=>$('sName').focus(),50)};
+const openSetup=()=>{$('sName').value=S.name||'';$('sDate').value=S.exam||'2026-12-15';$('sErr').textContent='';$('lbNote').style.display=LB_ON?'':'none';$('sCancel').style.display=S.name?'':'none';$('sGo').textContent=S.name?'Save':'Let\'s go';$('setup').classList.add('on');setTimeout(()=>$('sName').focus(),50)};
 function maybeSetup(){if(mode!=='wait'&&!S.name&&!$('setup').classList.contains('on'))openSetup()}
 $('setupF').onsubmit=e=>{e.preventDefault();const n=$('sName').value.trim().replace(/\s+/g,' ');const d=$('sDate').value;
   if(n.length<2){$('sErr').textContent='Please enter a name (at least 2 characters).';return}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$('sErr').textContent='Please pick your exam date.';return}
   S.name=n.slice(0,24);S.exam=d;S.u=Date.now();clearTimeout(tmr);persist();$('setup').classList.remove('on');renderHome()};
-$('gear').onclick=openSetup;
+$('sCancel').onclick=()=>$('setup').classList.remove('on');
+$('gear').onclick=openSetup;$('chDate').onclick=()=>{openSetup();setTimeout(()=>$('sDate').focus(),80)};
 /* ---------- leaderboard glue (backend lives in the module script, web build only) ---------- */
 let lastPush='';
 function pushScore(){if(!LB_ON||!S.name)return;const m=Q.filter(q=>mastered(q.k)).length;const sc={name:S.name,xp:S.xp,mastered:m,streak:streak()};
   window.drillLastScore=sc;const key=JSON.stringify(sc);if(key===lastPush)return;lastPush=key;window.dispatchEvent(new CustomEvent('drill-score',{detail:sc}))}
 let lbRows=null;
-window.drillBoard=(rows,me)=>{lbRows={rows,me};if($('board').classList.contains('on'))drawLB()};
+let prevRank=null,moves={};const RK='cn-lb-rank';
+window.drillBoard=(rows,me)=>{
+  const rank={};rows.forEach((r,i)=>rank[r.id]=i+1);
+  if(prevRank){rows.forEach(r=>{const a=prevRank[r.id],b=rank[r.id];if(a&&a!==b)moves[r.id]=a-b});}
+  const mine=rank[me];let stored=null;try{stored=+localStorage.getItem(RK)||null}catch(e){}
+  const before=prevRank?prevRank[me]:stored;
+  if(mine&&before&&mine!==before){
+    if(mine<before){toast(mine===1?'You are #1 on the leaderboard!':`You moved up to #${mine}!`,'up');play('up')}
+    else{const p=prevRank&&rows.find(r=>r.id!==me&&rank[r.id]<mine&&prevRank[r.id]>before);toast(p?`${p.name} passed you. You are now #${mine}`:`You dropped to #${mine}. Time for a lesson?`,'down');play('down')}}
+  else if(mine&&prevRank&&!prevRank[me]&&!stored){toast(`You joined the leaderboard at #${mine}!`,'up');play('up')}
+  if(mine){try{localStorage.setItem(RK,mine)}catch(e){}}
+  prevRank=rank;lbRows={rows,me};if($('board').classList.contains('on'))drawLB()};
 window.drillBoardErr=msg=>{$('lbBox').innerHTML='<p>'+esc(msg)+'</p>'};
 function drawLB(){if(!lbRows){$('lbBox').innerHTML='<p>Loading…</p>';return}const {rows,me}=lbRows;
   if(!rows.length){$('lbBox').innerHTML='<p>No one here yet. Finish a lesson to be first.</p>';return}
-  $('lbBox').innerHTML=`<table class="lb"><thead><tr><th class="rk">#</th><th>Name</th><th class="n">XP</th><th class="n">Mastered</th><th class="n">Streak</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.id===me?'me':''}"><td class="rk">${i+1}</td><td>${esc(r.name)}${r.id===me?' (you)':''}</td><td class="n">${Number(r.xp)||0}</td><td class="n">${Number(r.mastered)||0}/164</td><td class="n">${Number(r.streak)||0}d</td></tr>`).join('')}</tbody></table>`}
+  $('lbBox').innerHTML=`<table class="lb"><thead><tr><th class="rk">#</th><th>Name</th><th class="n">XP</th><th class="n">Mastered</th><th class="n">Streak</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.id===me?'me':''}"><td class="rk">${i+1}${moves[r.id]>0?`<span class="mv u">▲${moves[r.id]}</span>`:moves[r.id]<0?`<span class="mv d">▼${-moves[r.id]}</span>`:''}</td><td>${esc(r.name)}${r.id===me?' (you)':''}</td><td class="n">${Number(r.xp)||0}</td><td class="n">${Number(r.mastered)||0}/164</td><td class="n">${Number(r.streak)||0}d</td></tr>`).join('')}</tbody></table>`}
 $('seeLB').onclick=()=>{show('board');drawLB();if(!lbRows)setTimeout(()=>{if(!lbRows)window.drillBoardErr('Can\'t reach the leaderboard right now. Check your internet connection and try again.')},10000)};$('lbBack').onclick=()=>{renderHome();show('home')};
 renderHome();syncMsg();
 }
